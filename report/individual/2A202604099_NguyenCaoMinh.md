@@ -1,0 +1,49 @@
+# Báo cáo cá nhân · Lab 17
+
+## 1. Thông tin học viên
+
+- Họ và tên: Nguyễn Cao Minh
+- MSSV: 2A202604099
+- Lớp: Track 2 - H202
+- Email: 26ai.minhnc@vinuni.edu.vn
+- Link repo bài nộp: https://github.com/caominhnguyen05/K5-L3L4-Track2-DAY17-NguyenCaoMinh-2A202604099-GPU-Platform
+- Ngày học Day17 theo lịch lớp: 01/12/2026
+- Môi trường S1 và laptop S2: S1 dùng Google Colab với GPU NVIDIA Tesla T4. S2 dùng laptop Windows 11 với Python 3.12.5 trong môi trường ảo `.venv`.
+- Nguồn S1: Kết quả đo trực tiếp trên Tesla T4 trong Google Colab. [Môi trường Colab](../../results/env.json) · [Kiểm tra laptop](../../results/local.json)
+
+## 2. Tóm tắt cách làm
+
+Đã hoàn thành CP1–CP2. Sau khi chuẩn bị môi trường, mình đo baseline và profile trước khi thử từng thay đổi trong pipeline. Kết quả S1 đã được xuất để dùng cho mô phỏng autoscale và thiết kế hệ thống. CP3–CP5 chưa thực hiện.
+
+## 3. Kết quả và bằng chứng
+
+### S1 — GPU
+
+- Mốc ban đầu: [benchmark `baseline`](../../results/s1/bench_baseline.json) và [profile summary](../../results/s1/profile_baseline_summary.json). Trung vị mỗi bước train là 6,11 ms chờ batch và 16,72 ms chuyển dữ liệu cộng tính toán.
+- Ba lượt thử: [`workers1`](../../results/s1/bench_workers1.json), [`infer_batch32`](../../results/s1/bench_infer_batch32.json) và [`infer_batch64`](../../results/s1/bench_infer_batch64.json). Cả ba lượt hợp lệ trên GPU và đạt agreement 100%. [STACK.md](../../submission/s1/STACK.md) · [OPTIMISE.md](../../submission/s1/OPTIMISE.md)
+- Tag xuất: `infer_batch64`, đạt 2.750,73 ảnh/s, p95 4,54 ms mỗi batch và cold start 0,198 s. [s1.json](../../results/s1.json)
+
+### S2 — Cụm worker
+
+Đã kiểm tra `spawn` và IO cục bộ. CP3–CP4 chưa có kết quả đo. [local.json](../../results/local.json)
+
+### S3 — Thiết kế scale
+
+CP5 chưa có thiết kế và manifest.
+
+## 4. Quyết định kỹ thuật
+
+Chọn `infer_batch64` ở commit `c272e62` vì có throughput cao nhất trong các lượt đo. So với batch 32, throughput tăng 10,5% và p95 mỗi batch tăng 0,42 ms. p95 của benchmark được đo sau khi tensor đã lên GPU. Khi triển khai, cần tính thêm thời gian chờ gom batch. [So sánh các lượt thử](../../submission/s1/OPTIMISE.md)
+
+## 5. Khó khăn và cách xử lý
+
+Lượt `workers1` tăng throughput train 7,5% nhưng giảm throughput inference 27,9%. Mình giữ kết quả này để đối chiếu, rồi quay về `NUM_WORKERS=0` khi thử batch inference lớn hơn. Mức thay đổi của thời gian chờ batch vẫn cần profile riêng để xác nhận. [Kết quả `workers1`](../../results/s1/bench_workers1.json)
+
+## 6. Tự đánh giá
+
+`s1 report` hiển thị baseline và đủ ba lượt thử. `status` xác nhận các mục chuẩn bị và S1 có đủ file. CP3–CP5 chưa hoàn thành. Mình dùng ChatGPT/Codex để hiểu quy trình Colab, đọc kết quả đo, gợi ý thử nghiệm và hỗ trợ cập nhật tài liệu. Các số liệu được đối chiếu với JSON gốc từ benchmark.
+
+## 7. Tài liệu tham khảo
+
+- Quy trình đo của lab và mã chuẩn bị dữ liệu CIFAR-10. [Hướng dẫn S1](../../docs/s1-gpu.md) · [Mã chuẩn bị dữ liệu](../../lab/s1/prepare_data.py)
+- Tài liệu về runtime Colab và khả năng tương thích CUDA trên Turing. [Colab FAQ](https://research.google.com/colaboratory/faq.html?hl=en) · [NVIDIA Turing Compatibility Guide](https://docs.nvidia.com/cuda/turing-compatibility-guide/)
