@@ -51,3 +51,19 @@ Train throughput tăng **7,5%**. Inference throughput giảm **27,9%** và p95 t
 | Tỉ lệ nhãn dự đoán khớp bản tham chiếu FP32 | 100% | 100% |
 
 Inference throughput tăng **32,8% (1,33×)**, với p95 mỗi batch tăng **0,46 ms (+12,6%)**. Kết quả phù hợp với giả thuyết batch lớn xử lý được nhiều ảnh hơn mỗi giây. Benchmark đo p95 sau khi tensor đã ở trên GPU, nên nếu dùng batch 32 trong dịch vụ thật, cần tính thêm thời gian chờ gom batch. Train throughput đo được tăng 9,1%. Cấu hình train giống baseline, nên cần đo lặp lại để đánh giá mức dao động giữa các lượt. Lượt đo hợp lệ trên GPU, agreement đạt 100% và loss nằm dưới ngưỡng 2,1663 của grader.
+
+## `infer_batch64`
+
+Lượt batch 32 đã tăng throughput 32,8% so với baseline, với p95 mỗi batch tăng 0,46 ms. Giả thuyết cho lượt này là tăng batch thêm sẽ tiếp tục tăng ảnh/giây, với mức tăng p95 cần được đo để đánh giá đánh đổi. Từ cấu hình `infer_batch32`, chỉ tăng `INFER_BATCH` từ `32` lên `64`. Giữ `NUM_WORKERS=0` và train batch 16. [Benchmark `infer_batch64`](../../results/s1/bench_infer_batch64.json)
+
+| Chỉ số | Baseline | `infer_batch32` | `infer_batch64` |
+|---|---:|---:|---:|
+| Train throughput | 770,73 ảnh/s | 840,97 ảnh/s | 848,39 ảnh/s |
+| Thời gian train một epoch | 12,97 s | 11,89 s | 11,79 s |
+| Loss trung bình của 20% bước cuối | 1,8838 | 1,8769 | 1,8611 |
+| Inference throughput | 1.874,57 ảnh/s | 2.489,58 ảnh/s | 2.750,73 ảnh/s |
+| Inference p50 / p95 trên mỗi batch | 3,32 / 3,66 ms | 3,18 / 4,12 ms | 4,52 / 4,54 ms |
+| Cold start inference | 0,190 s | 0,195 s | 0,198 s |
+| Tỉ lệ nhãn dự đoán khớp bản tham chiếu FP32 | 100% | 100% | 100% |
+
+So với batch 32, batch 64 tăng inference throughput **10,5%** và tăng p95 mỗi batch **0,42 ms**. So với baseline, batch 64 đạt **1,47×** throughput và tăng p95 **0,88 ms**. Batch 64 xử lý thêm ảnh mỗi giây, với mức tăng throughput nhỏ hơn lần tăng từ 16 lên 32. Độ trễ đo được là thời gian chạy mỗi batch trên GPU. Dịch vụ thực tế còn có thời gian chờ gom ảnh. Cấu hình train giữ nguyên, nên số train giữa các lượt chỉ là số đo quan sát được. Lượt đo hợp lệ trên GPU, agreement đạt 100% và loss dưới ngưỡng 2,1663 của grader.
