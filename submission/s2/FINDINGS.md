@@ -1,4 +1,4 @@
-# S2 · Kết quả CP3
+# S2 · Kết quả CP3–CP4
 
 ## Dự đoán và đo với 8 worker
 
@@ -30,3 +30,29 @@ Thí nghiệm scaling lấy **1 process** làm mốc, với thời gian gồm c�
 | 8 | 0,766 s | 3,45× | 43,1% |
 
 Fit bình phương sai số nhỏ nhất trên tỉ lệ thời gian `T(n)/T(1) = s + (1 − s)/n` tại 2, 4 và 8 process cho **`s ≈ 0,136`**. Theo mô hình, khoảng **13,6% thời gian** hành xử như phần không song song được trong phép đo, gồm chi phí như khởi động và điều phối. Mô hình dự đoán 4,10× ở 8 process, trong khi số đo là 3,45×, nên `s` chỉ là ước lượng gộp. Tăng từ 4 lên 8 process tiết kiệm khoảng 0,108 s và hiệu suất giảm từ 75,6% xuống 43,1%.
+
+## CP4 · Chia kiện hàng cho 4 process
+
+Starter chia theo mã kho, dồn các kiện của cùng kho vào một nhóm lớn. Ngoài ra, giá trị `hash()` của chuỗi có thể khác giữa các process Python. Trong lượt đo starter, chỉ 832 kiện được xử lý đúng một lần, 3.102 kiện bị trùng và 2.066 kiện bị thiếu. Lượt này có độ lệch tải 2,26× và số liệu có thể dao động giữa các lần chạy starter.
+
+Dùng toàn bộ mã kiện để phân tán tải của kho lớn. Băm BLAKE2b rồi lấy phần dư theo số worker để mọi process tính cùng một rank cho cùng một kiện. Kết quả sau khi sửa là **6.000/6.000 kiện đúng một lần**, với 4 worker lần lượt xử lý **1.525, 1.447, 1.481 và 1.547** kiện. Worker bận nhất xử lý `1.547 / 1.500 ≈ 1,03×` mức tải trung bình, đạt ngưỡng ≤ 1,25×. [Code chia kiện](../../lab/s2/shard.py) · [Kết quả shard](../../results/s2/shard.json)
+
+## CP4 · So sánh autoscale theo CPU và theo hàng đợi
+
+Hai policy nhận cùng trace seed `1375`, phục vụ cùng 1.392 yêu cầu và dùng cold start **0,198 s** từ kết quả S1. Trong mô phỏng, một worker Ready phục vụ tối đa 8 yêu cầu/giây và dùng khoảng 15% CPU khi phục vụ hết công suất. [Nguồn cold start](../../results/s1.json) · [Mô phỏng CPU](../../results/s2/autoscale_cpu_sim.json) · [Mô phỏng hàng đợi](../../results/s2/autoscale_queue_sim.json)
+
+| Chỉ số | Theo CPU | Theo hàng đợi |
+|---|---:|---:|
+| p95 thời gian chờ | 96 s | 2 s |
+| Tỉ lệ chờ quá 2 s | 90,73% | 1,44% |
+| Hàng đợi lớn nhất | 797 yêu cầu | 89 yêu cầu |
+| Số worker Ready cao nhất | 1 | 8 |
+| Worker-giây | 177 | 365 |
+| Tổng giây chờ vượt SLO | 62.321 | 20 |
+| Chi phí theo công thức lab | 12.641,2 | 369,0 |
+
+Policy CPU có mục tiêu 60% và giữ 1 worker suốt lượt đo. Ngay khi hàng đợi lên 797 yêu cầu, CPU chỉ báo 15%. Policy hàng đợi nhìn lượng việc đang chờ và tốc độ tăng của hàng đợi để ước lượng số worker cần. Worker đang khởi động được tính vào số đã yêu cầu và bắt đầu phục vụ sau khi Ready. Khi hết việc chờ, policy đợi hàng đợi trống liên tục trong ít nhất hai chu kỳ quyết định hoặc một cold start, lấy khoảng dài hơn, rồi giảm từng worker. [Policy hàng đợi](../../lab/s2/policy.py)
+
+Policy hàng đợi dùng thêm **188 worker-giây**, nhưng giảm **97,1% tổng chi phí mô phỏng**. Công thức lab là worker-giây cộng `0,2 × tổng giây chờ vượt SLO 2 s`. Đây là thước đo của mô phỏng, dùng để cân bằng chi phí duy trì worker với ảnh hưởng của việc để yêu cầu chờ.
+
+Kiểm tra bổ sung trên 30 seed khác tại mỗi mức cold start 0,198 s, 10 s, 25 s và 40 s cho thấy policy hàng đợi có chi phí thấp hơn policy CPU trong cả 120 lượt so sánh, với cùng số yêu cầu được phục vụ. Sáu kịch bản công khai của grader đều đạt ngưỡng chi phí ≤ 1,25× tham chiếu. Seed ẩn sẽ được kiểm khi chấm. [Kết quả S2 tổng hợp](../../results/s2.json)

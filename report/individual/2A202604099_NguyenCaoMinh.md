@@ -13,7 +13,7 @@
 
 ## 2. Tóm tắt cách làm
 
-Đã hoàn thành CP1–CP3. Mình đo và tối ưu pipeline GPU, sau đó ghi dự đoán trước khi đo các cách chạy song song trên laptop. Kết quả S1 đã được xuất để dùng cho mô phỏng autoscale và thiết kế hệ thống. CP4–CP5 chưa thực hiện.
+Đã hoàn thành CP1–CP4. Mình đo và tối ưu pipeline GPU, kiểm tra các cách chạy song song trên laptop, rồi chia kiện hàng và so sánh hai policy autoscale. Kết quả S1 và S2 đã được xuất để dùng cho thiết kế ở CP5.
 
 ## 3. Kết quả và bằng chứng
 
@@ -26,6 +26,8 @@
 ### S2 — Cụm worker
 
 Dự đoán cho 8 worker được commit ở `849e0ce` trước khi đo. Sau khi sửa `spawn` và executors, matrix chạy đủ 12/12 ô. Scaling W1 đạt 3,45× với 8 process và cho `s ≈ 0,136` theo Amdahl. [Dự đoán](../../submission/s2/predictions.yaml) · [Matrix](../../results/s2/matrix.json) · [Scaling W1](../../results/s2/scale_w1_processes.json) · [FINDINGS.md](../../submission/s2/FINDINGS.md)
+
+CP4 chia 6.000 kiện cho 4 worker, mỗi kiện xử lý đúng một lần và độ lệch tải 1,03×. Scale theo hàng đợi giảm p95 chờ từ 96 s xuống 2 s, với 365 worker-giây so với 177 của policy CPU. [Shard](../../results/s2/shard.json) · [Mô phỏng CPU](../../results/s2/autoscale_cpu_sim.json) · [Mô phỏng hàng đợi](../../results/s2/autoscale_queue_sim.json) · [s2.json](../../results/s2.json)
 
 ### S3 — Thiết kế scale
 
@@ -41,7 +43,7 @@ Lượt `workers1` tăng throughput train 7,5% nhưng giảm throughput inferenc
 
 ## 6. Tự đánh giá
 
-`s1 report` hiển thị baseline và đủ ba lượt thử. Ở CP3, demo `spawn` chạy thành công và matrix đủ 12/12 ô. CP4–CP5 chưa hoàn thành. Mình dùng ChatGPT/Codex để hiểu quy trình Colab, đọc kết quả đo, gợi ý thử nghiệm, hỗ trợ dự đoán S2, sửa code CP3 và cập nhật tài liệu. Các số liệu được đối chiếu với JSON gốc từ benchmark.
+`s1 report` hiển thị baseline và đủ ba lượt thử. Demo `spawn` chạy thành công, matrix đủ 12/12 ô, shard đạt yêu cầu và `status` xác nhận hoàn tất phần S2. CP5 chưa hoàn thành. Mình dùng ChatGPT/Codex để hiểu quy trình Colab, đọc kết quả đo, gợi ý thử nghiệm, hỗ trợ dự đoán và triển khai S2, và cập nhật tài liệu. Các số liệu được đối chiếu với JSON gốc từ benchmark và mô phỏng.
 
 ## 7. Tài liệu tham khảo
 
