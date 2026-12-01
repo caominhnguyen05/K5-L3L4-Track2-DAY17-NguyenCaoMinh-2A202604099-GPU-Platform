@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logix-classifier
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: logix-classifier}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: logix-classifier}
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-tesla-t4
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: logix-classifier}
+      containers:
+        - name: classifier
+          image: registry.example.com/logix/classifier:resnet18-v1
+          ports: [{name: health, containerPort: 8080}]
+          env:
+            - {name: MAX_BATCH_SIZE, value: "16"}
+            - {name: MAX_BATCH_WAIT_MS, value: "8"}
+            - name: QUEUE_URL
+              valueFrom: {secretKeyRef: {name: logix-queue, key: url}}
+          resources:
+            requests: {cpu: "2", memory: 2Gi, nvidia.com/gpu: 1}
+            limits: {memory: 4Gi, nvidia.com/gpu: 1}
+          startupProbe:
+            httpGet: {path: /ready, port: health}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /ready, port: health}
+            periodSeconds: 2
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: logix-classifier
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {app: logix-classifier}

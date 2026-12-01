@@ -1,0 +1,20 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: logix-classifier
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: logix-classifier}
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: External
+      external:
+        metric: {name: logix_classifier_queue_depth}
+        target: {type: AverageValue, averageValue: "12"}
+    - type: External
+      external:
+        metric: {name: logix_classifier_arrivals_per_second}
+        target: {type: AverageValue, averageValue: "455"}
+  behavior:
+    scaleUp: {stabilizationWindowSeconds: 0}
+    scaleDown: {stabilizationWindowSeconds: 300}

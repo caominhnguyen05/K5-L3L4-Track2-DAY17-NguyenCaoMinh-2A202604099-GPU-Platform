@@ -13,7 +13,7 @@
 
 ## 2. Tóm tắt cách làm
 
-Đã hoàn thành CP1–CP4. Mình đo và tối ưu pipeline GPU, kiểm tra các cách chạy song song trên laptop, rồi chia kiện hàng và so sánh hai policy autoscale. Kết quả S1 và S2 đã được xuất để dùng cho thiết kế ở CP5.
+Sau khi đo và tối ưu pipeline GPU, mình kiểm tra các cách chạy song song, chia kiện hàng và so sánh hai policy autoscale. CP5 dùng kết quả S1 và S2 để thiết kế dịch vụ phân loại cho 100 trạm kho.
 
 ## 3. Kết quả và bằng chứng
 
@@ -31,7 +31,7 @@ CP4 chia 6.000 kiện cho 4 worker, mỗi kiện xử lý đúng một lần và
 
 ### S3 — Thiết kế scale
 
-CP5 chưa có thiết kế và manifest.
+LogiX-VN nhận một ảnh mỗi request, với 200 RPS trung bình, 1.000 RPS ở đỉnh và mục tiêu p95 đầu-cuối 200 ms. Thiết kế giữ hai GPU Ready trên hai node để chịu lỗi một node. Với năng lực phục vụ giả định, giờ đỉnh cần 4 replica API và 3 replica GPU. Trạm chuyển kiện quá hạn sang làn kiểm tra. [Thiết kế và tám câu trả lời](../../submission/s3/DESIGN.md) · [Số liệu sizing](../../submission/s3/design.yaml) · [Deployment và PDB](../../submission/s3/manifests/classifier.yaml) · [HPA](../../submission/s3/manifests/autoscaler.yaml)
 
 ## 4. Quyết định kỹ thuật
 
@@ -43,7 +43,9 @@ Lượt `workers1` tăng throughput train 7,5% nhưng giảm throughput inferenc
 
 ## 6. Tự đánh giá
 
-`s1 report` hiển thị baseline và đủ ba lượt thử. Demo `spawn` chạy thành công, matrix đủ 12/12 ô, shard đạt yêu cầu và `status` xác nhận hoàn tất phần S2. CP5 chưa hoàn thành. Mình dùng ChatGPT/Codex để hiểu quy trình Colab, đọc kết quả đo, gợi ý thử nghiệm, hỗ trợ dự đoán và triển khai S2, và cập nhật tài liệu. Các số liệu được đối chiếu với JSON gốc từ benchmark và mô phỏng.
+`status` đạt 14/14 và `s3 check` đạt 19/19. Grader công khai ước tính 61/67 điểm script, trong đó S3 đạt 12/12. Sáu điểm còn thiếu thuộc speed-up S1 với ngưỡng GPU tạm thời. SLO đầu-cuối và năng lực mỗi replica của CP5 cần xác nhận qua load test. [Điểm script](../../results/score_public.json)
+
+Mình dùng ChatGPT/Codex để hiểu Colab, đọc số đo, gợi ý thử nghiệm, hỗ trợ dự đoán và triển khai S2. Ở CP5, mình chọn tải, SLO và yêu cầu chịu lỗi; Codex soạn thiết kế, tính sizing, viết manifest và cập nhật báo cáo theo các lựa chọn đó.
 
 ## 7. Tài liệu tham khảo
 

@@ -1,0 +1,56 @@
+app:
+  name: LogiX-VN
+  one_line: Phân loại một ảnh kiện hàng và trả nhãn cho bộ điều khiển băng chuyền.
+load:
+  peak_rps: 1000
+  peak_to_avg: 5
+  slo_p95_ms: 200
+  assumption_why: Khi mở rộng từ 1 lên 100 trạm, mỗi trạm gửi trung bình 2 ảnh/s và tối đa 10 ảnh/s khi các đợt nhập hàng trùng nhau.
+tiers:
+  - name: api
+    kind: Deployment
+    bound: cpu
+    load_share: 1.0
+    per_replica_rps: 400
+    target_util: 0.70
+    replicas_peak: 4
+    replicas_min: 2
+    latency_s: 0.010
+    in_flight: 10
+    cold_start_s: 5
+    scale_signal: cpu
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: classifier
+    kind: Deployment
+    bound: gpu
+    load_share: 1.0
+    per_replica_rps: 650
+    target_util: 0.70
+    replicas_peak: 3
+    replicas_min: 2
+    latency_s: 0.025
+    in_flight: 25
+    cold_start_s: 30
+    scale_signal: queue_depth
+    gpu: {type: NVIDIA T4, per_replica: 1, sharing: dedicated}
+evidence:
+  from_s1: {X_gpu_img_s: 2750.7304072881966, T_cold_s: 0.19759753899961652}
+  from_s2: {queue_policy_p95_wait_s: 2, cpu_policy_p95_wait_s: 96}
+cost:
+  gpu_hour_usd: 0.35
+  gpu_hours_per_day_min: 48
+  gpu_hours_per_day_peak: 72
+  usd_per_1k_requests: 0.0030961
+failure_modes:
+  - what: Camera gửi ảnh hỏng hoặc sai kích thước.
+    detect: Tỉ lệ lỗi giải mã theo station_id.
+    respond: Trả mã lỗi ngay và chuyển đúng kiện sang làn kiểm tra.
+  - what: Node GPU chết sau khi nhận kiện.
+    detect: Số replica Ready giảm và yêu cầu chưa được xác nhận.
+    respond: Giao lại yêu cầu còn hạn cho worker khác và khử trùng bằng parcel_id cùng capture_id.
+  - what: Kiện đến dồn làm kết quả trễ nhịp gạt.
+    detect: Tuổi yêu cầu cũ nhất và tỉ lệ quá hạn theo trạm.
+    respond: Tăng replica, ưu tiên yêu cầu còn hạn và chuyển kiện quá hạn sang làn kiểm tra.
+  - what: Model mới tải lỗi hoặc dự đoán sai ảnh warmup.
+    detect: Readiness thất bại và rollout không tiến triển.
+    respond: Giữ bản cũ phục vụ và rollback phiên bản lỗi.
