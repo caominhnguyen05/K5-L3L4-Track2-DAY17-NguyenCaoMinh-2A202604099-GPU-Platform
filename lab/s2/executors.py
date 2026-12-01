@@ -7,13 +7,15 @@ where `tasks` is a list of tuples of ints and `fn(*task)` does one unit of work.
 Status:
     run_sequential   given
     run_threads      given
-    run_processes    given, but it does NOT work yet on Windows/macOS (or with spawn). Find out why.
-    run_async        TODO (IO work only: use the async variant of W3)
+    run_processes    runs tasks in a pool started with spawn
+    run_async        runs coroutines with bounded concurrency (use the async variant of W3)
 """
 from __future__ import annotations
 
 import asyncio
+import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import partial
 
 
 def run_sequential(fn, tasks, n=1):
@@ -25,14 +27,28 @@ def run_threads(fn, tasks, n):
         return list(ex.map(lambda t: fn(*t), tasks))
 
 
+def _call_task(fn, task):
+    return fn(*task)
+
+
 def run_processes(fn, tasks, n):
-    with ProcessPoolExecutor(max_workers=n) as ex:
-        return list(ex.map(lambda t: fn(*t), tasks))
+    with ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn")) as ex:
+        return list(ex.map(partial(_call_task, fn), tasks))
 
 
 async def run_async(afn, tasks, n):
     """Run `afn(*task)` coroutines with at most n in flight. Return results in task order."""
-    raise NotImplementedError("TODO: section 2, stage 4")
+    if n < 1:
+        raise ValueError("n must be at least 1")
+    slots = asyncio.Semaphore(n)
+
+    async def run_task(task):
+        async with slots:
+            return await afn(*task)
+
+    async with asyncio.TaskGroup() as group:
+        pending = [group.create_task(run_task(task)) for task in tasks]
+    return [task.result() for task in pending]
 
 
 RUNNERS = {"sequential": run_sequential, "threads": run_threads, "processes": run_processes}
