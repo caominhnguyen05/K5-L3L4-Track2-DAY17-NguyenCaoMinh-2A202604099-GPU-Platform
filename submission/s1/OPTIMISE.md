@@ -35,3 +35,19 @@ Giả thuyết từ baseline: một worker phụ có thể chuẩn bị batch ti
 | Tỉ lệ nhãn dự đoán khớp bản tham chiếu FP32 | 100% | 100% |
 
 Train throughput tăng **7,5%**. Inference throughput giảm **27,9%** và p95 tăng khoảng **3 lần**, nên thay đổi này không có lợi cho inference trong lượt đo. Loss vẫn dưới ngưỡng **2,1663** của grader. Benchmark cho thấy train nhanh hơn, nhưng cần profile riêng cho `workers1` để xác định thời gian chờ batch thay đổi bao nhiêu. Vì p95 được đo sau khi tensor đã ở trên GPU, mức tăng p95 cần được xem xét riêng với chi phí chuẩn bị batch.
+
+## `infer_batch32`
+
+Ở baseline, mỗi lần gọi model xử lý 16 ảnh. Giả thuyết là batch lớn hơn có thể phân bổ chi phí cố định của mỗi batch cho nhiều ảnh hơn, với khả năng p95 của từng batch tăng. Để thử riêng giả thuyết này, quay về cấu hình baseline (`NUM_WORKERS=0`, train batch 16) rồi chỉ tăng `INFER_BATCH` từ `16` lên `32`. [Benchmark `infer_batch32`](../../results/s1/bench_infer_batch32.json)
+
+| Chỉ số | Baseline | `infer_batch32` |
+|---|---:|---:|
+| Train throughput | 770,73 ảnh/s | 840,97 ảnh/s |
+| Thời gian train một epoch | 12,97 s | 11,89 s |
+| Loss trung bình của 20% bước cuối | 1,8838 | 1,8769 |
+| Inference throughput | 1.874,57 ảnh/s | 2.489,58 ảnh/s |
+| Inference p50 / p95 trên mỗi batch | 3,32 / 3,66 ms | 3,18 / 4,12 ms |
+| Cold start inference | 0,190 s | 0,195 s |
+| Tỉ lệ nhãn dự đoán khớp bản tham chiếu FP32 | 100% | 100% |
+
+Inference throughput tăng **32,8% (1,33×)**, với p95 mỗi batch tăng **0,46 ms (+12,6%)**. Kết quả phù hợp với giả thuyết batch lớn xử lý được nhiều ảnh hơn mỗi giây. Benchmark đo p95 sau khi tensor đã ở trên GPU, nên nếu dùng batch 32 trong dịch vụ thật, cần tính thêm thời gian chờ gom batch. Train throughput đo được tăng 9,1%. Cấu hình train giống baseline, nên cần đo lặp lại để đánh giá mức dao động giữa các lượt. Lượt đo hợp lệ trên GPU, agreement đạt 100% và loss nằm dưới ngưỡng 2,1663 của grader.
